@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Birthday Banner Maker</title>
+<script>
+  // Must exist before the Spotify iFrame API script loads
+  window.spotifyApi = null;
+  window.onSpotifyIframeApiReady = function (api) { window.spotifyApi = api; };
+</script>
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+<style>
+  :root {
+    --c900: hsl(268, 90%, 9%);
+    --c700: hsl(268, 80%, 28%);
+    --c500: hsl(268, 80%, 52%);
+    --c300: hsl(268, 90%, 78%);
+    --glow: hsl(268, 100%, 88%);
+    --faint: hsla(268, 90%, 78%, .07);
+    --shadow: hsla(268, 80%, 52%, .8);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "Segoe UI", system-ui, sans-serif;
+    background: radial-gradient(circle at 50% 0%, var(--c700), var(--c900) 70%) fixed;
+    color: #fff; min-height: 100vh; overflow-x: hidden;
+  }
+
+  /*  Background  */
+  #binary { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; }
+  .big-binary {
+    position: fixed; inset: 0; z-index: 0;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+    font-family: "Courier New", monospace; font-weight: 700;
+    font-size: clamp(4rem, 20vw, 18rem); letter-spacing: .06em; line-height: 1;
+    color: var(--faint); pointer-events: none; user-select: none; word-break: break-all;
+  }
+
+  .screen { display: none; position: relative; z-index: 1; min-height: 100vh; }
+  .screen.active { display: block; }
+
+  /*  Buttons / inputs  */
+  .btn {
+    cursor: pointer; padding: 11px 20px; border-radius: 999px;
+    border: 1px solid var(--c300); background: color-mix(in srgb, var(--c500) 45%, transparent);
+    color: #fff; font-size: .95rem; font-weight: 600; transition: .2s; font-family: inherit;
+  }
+  .btn:hover { background: var(--c500); box-shadow: 0 0 16px var(--c500); }
+  .btn.small { padding: 7px 14px; font-size: .8rem; }
+  .btn input[type=file] { display: none; }
+  input[type=text], input[type=number], select {
+    width: 100%; padding: 11px 14px; border-radius: 12px;
+    border: 1px solid var(--c300); background: rgba(255,255,255,.08);
+    color: #fff; font-size: .95rem; outline: none; font-family: inherit;
+  }
+  select option { color: #000; }
+  input[type=range] { width: 100%; accent-color: var(--c500); cursor: pointer; }
+  input::placeholder { color: rgba(255,255,255,.45); }
+  input:focus, select:focus { box-shadow: 0 0 0 2px var(--c500); }
+
+  /* SETUP SCREEN */
+  .setup-wrap { max-width: 720px; margin: 0 auto; padding: 28px 16px 60px; }
+  .setup-wrap > h1 {
+    text-align: center; font-size: clamp(1.6rem, 5vw, 2.4rem);
+    text-shadow: 0 0 14px var(--glow), 0 0 30px var(--c500);
+  }
+  .setup-wrap > .sub { text-align: center; color: var(--c300); margin: 6px 0 22px; font-size: .9rem; }
+  .card {
+    background: rgba(10, 0, 25, .62); border: 1px solid color-mix(in srgb, var(--c300) 55%, transparent);
+    border-radius: 16px; padding: 18px; margin-bottom: 16px; backdrop-filter: blur(8px);
+  }
+  .card h2 { font-size: 1rem; margin-bottom: 4px; }
+  .card .help { font-size: .8rem; color: var(--c300); margin-bottom: 12px; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .binary-preview {
+    font-family: "Courier New", monospace; font-size: 1.3rem; letter-spacing: .15em;
+    color: var(--glow); margin-top: 10px; word-break: break-all;
+  }
+
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .swatch {
+    width: 36px; height: 36px; border-radius: 50%; cursor: pointer;
+    border: 3px solid transparent; transition: .15s;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.active { border-color: #fff; box-shadow: 0 0 14px currentColor; }
+  input[type=color] { width: 44px; height: 36px; border: none; background: none; cursor: pointer; padding: 0; }
+
+  .choice { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .choice label {
+    cursor: pointer; padding: 8px 16px; border-radius: 999px;
+    border: 1px solid var(--c300); font-size: .88rem; transition: .15s;
+  }
+  .choice input { display: none; }
+  .choice label:has(input:checked) { background: var(--c500); box-shadow: 0 0 12px var(--c500); }
+  .sub-panel { display: none; }
+  .sub-panel.show { display: block; }
+  .file-name { margin-top: 8px; font-size: .82rem; color: var(--c300); }
+
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-top: 12px; }
+  .thumb { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; border: 1px solid var(--c300); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb button {
+    position: absolute; top: 3px; right: 3px; width: 22px; height: 22px; border-radius: 50%;
+    border: none; background: rgba(0,0,0,.7); color: #fff; cursor: pointer; font-size: .75rem; line-height: 1;
+  }
+  .thumb button:hover { background: #d33; }
+  .count { font-size: .85rem; color: var(--c300); }
+
+  .play-wrap { text-align: center; margin-top: 22px; }
+  .play-btn {
+    cursor: pointer; font-size: 1.3rem; font-weight: 700; letter-spacing: .05em;
+    padding: 16px 52px; border-radius: 999px; border: 2px solid var(--glow);
+    background: linear-gradient(135deg, var(--c500), var(--c700)); color: #fff;
+    box-shadow: 0 0 28px var(--shadow); transition: .2s; font-family: inherit;
+  }
+  .play-btn:hover { transform: scale(1.06); box-shadow: 0 0 44px var(--shadow); }
+  .error { color: #ff9ab5; font-size: .85rem; margin-top: 12px; min-height: 1.1em; }
+
+  /* PLAY SCREEN */
+  .toolbar { position: fixed; top: 10px; left: 10px; z-index: 8; display: flex; gap: 8px; flex-wrap: wrap; }
+  .play-wrap-main { padding: 64px 16px 210px; }
+
+  .banner-wrap { text-align: center; }
+  .string {
+    height: 14px; width: 100%; opacity: .6;
+    background: radial-gradient(circle at 10px 0, transparent 9px, var(--c300) 10px, var(--c300) 12px, transparent 13px) 0 0 / 40px 14px repeat-x;
+  }
+  .banner {
+    display: inline-block; margin-top: -2px; padding: 24px 64px 32px; max-width: 100%;
+    background: linear-gradient(135deg, var(--c500), var(--c700) 60%, var(--c500));
+    border: 3px solid var(--c300); border-radius: 6px;
+    clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+    box-shadow: 0 0 40px var(--shadow); animation: float 4s ease-in-out infinite;
+  }
+  .banner h1 {
+    font-size: clamp(1.8rem, 6vw, 4rem); letter-spacing: .06em; text-transform: uppercase;
+    text-shadow: 0 0 12px var(--glow), 0 0 30px var(--c500); word-break: break-word;
+  }
+  .age-line { margin-top: 10px; font-family: "Courier New", monospace; color: var(--glow); letter-spacing: .3em; }
+  @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+  /* Slideshow */
+  .slides {
+    position: relative; margin: 26px auto 0; width: min(900px, 100%); height: min(62vh, 640px);
+    border-radius: 16px; overflow: hidden; background: rgba(10, 0, 25, .55);
+    border: 2px solid var(--c300); box-shadow: 0 0 36px var(--shadow);
+  }
+  .slide {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    opacity: 0; transition: opacity 1s ease;
+  }
+  .slide.on { opacity: 1; }
+  .nav-btn {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 2;
+    background: rgba(0,0,0,.4); border: none; color: #fff; font-size: 2rem; cursor: pointer;
+    width: 44px; height: 64px; border-radius: 10px; opacity: .7;
+  }
+  .nav-btn:hover { opacity: 1; background: var(--c500); }
+  .nav-prev { left: 8px; } .nav-next { right: 8px; }
+  .slide-count { position: absolute; bottom: 10px; right: 14px; z-index: 2; font-size: .8rem; background: rgba(0,0,0,.5); padding: 3px 10px; border-radius: 999px; }
+
+  /* Collage */
+  .collage { column-width: 210px; column-gap: 14px; max-width: 1200px; margin: 28px auto 0; }
+  .pic {
+    break-inside: avoid; margin-bottom: 14px; border-radius: 12px; overflow: hidden;
+    border: 2px solid var(--c300); box-shadow: 0 6px 20px rgba(0,0,0,.5);
+    cursor: zoom-in; transition: transform .25s, box-shadow .25s; animation: pop .6s both;
+  }
+  .pic img { width: 100%; display: block; }
+  .pic:nth-child(3n+1) { transform: rotate(-1.6deg); }
+  .pic:nth-child(3n+2) { transform: rotate(1.2deg); }
+  .pic:nth-child(3n)   { transform: rotate(-.5deg); }
+  .pic:hover { transform: scale(1.05) rotate(0); box-shadow: 0 0 26px var(--c500); position: relative; z-index: 2; }
+  @keyframes pop { from { opacity: 0; scale: .8; } to { opacity: 1; scale: 1; } }
+  .no-photos { text-align: center; margin-top: 40px; color: var(--c300); }
+
+  /* Spotify dock */
+  #dock {
+    position: fixed; z-index: 7; right: 12px; bottom: 12px;
+    width: min(380px, calc(100vw - 24px)); display: none;
+    border-radius: 14px; overflow: hidden; box-shadow: 0 0 30px var(--shadow);
+  }
+  #dock.show { display: block; }
+  #dock iframe { display: block; width: 100%; height: 152px; border: 0; }
+
+  /* Lightbox */
+  .lightbox {
+    position: fixed; inset: 0; z-index: 20; background: rgba(8, 0, 20, .94);
+    display: none; align-items: center; justify-content: center; cursor: zoom-out;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 92vw; max-height: 90vh; border-radius: 12px; box-shadow: 0 0 40px var(--shadow); }
+</style>
+</head>
+<body>
+
+<canvas id="binary"></canvas>
+<div class="big-binary" id="bigBinary">10110</div>
+
+<!-- SETUP SCREEN  -->
+<main class="screen active" id="setup">
+  <div class="setup-wrap">
+    <h1> Birthday Banner Maker</h1>
+    <p class="sub">Set everything up, then press play.</p>
+
+    <div class="card">
+      <h2>Banner text</h2>
+      <p class="help">The greeting, then the name. Shows as “HAPPY BIRTHDAY [name]”.</p>
+      <input type="text" id="greetingInput" maxlength="30" value="Happy Birthday" placeholder="Greeting, e.g. Happy Birthday">
+      <input type="text" id="nameInput" maxlength="30" placeholder="Name, e.g. Sarah" style="margin-top:10px">
+    </div>
+
+    <div class="card">
+      <h2>Binary background number</h2>
+      <p class="help">Type a number (like an age) and it turns into binary for the background.</p>
+      <input type="number" id="ageInput" min="0" max="9999" value="22">
+      <div class="binary-preview" id="binaryPreview">22 = 10110</div>
+    </div>
+
+    <div class="card">
+      <h2>Theme colour</h2>
+      <p class="help">Pick a preset or choose your own.</p>
+      <div class="swatches" id="swatches"></div>
+    </div>
+
+    <div class="card">
+      <h2>Music (plays on loop)</h2>
+      <div class="choice" id="musicChoice">
+        <label><input type="radio" name="music" value="spotify" checked>Spotify</label>
+        <label><input type="radio" name="music" value="file">Upload a file</label>
+        <label><input type="radio" name="music" value="none">No music</label>
+      </div>
+      <div class="sub-panel show" id="panel-spotify">
+        <p class="help">In Spotify: pick a song/playlist → Share → Copy link, then paste it here.</p>
+        <input type="text" id="spotifyInput" placeholder="https://open.spotify.com/track/...">
+      </div>
+      <div class="sub-panel" id="panel-file">
+        <p class="help">An uploaded MP3/audio file starts automatically and loops reliably.</p>
+        <label class="btn">🎵 Choose audio file<input type="file" id="audioInput" accept="audio/*"></label>
+        <div class="file-name" id="audioName"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Photos</h2>
+      <p class="help">Add 10–20 photos (max 20).</p>
+      <div class="row">
+        <label class="btn"> Add photos<input type="file" id="photoInput" accept="image/*" multiple></label>
+        <button class="btn" id="clearPhotos" type="button">Clear all photos</button>
+        <span class="count" id="photoCount">0 / 20</span>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+
+      <h2 style="margin-top:18px">Photo display</h2>
+      <div class="choice" id="modeChoice">
+        <label><input type="radio" name="mode" value="slideshow" checked>🖼 Slideshow</label>
+        <label><input type="radio" name="mode" value="collage">🧩 Collage</label>
+      </div>
+      <div id="speedRow">
+        <p class="help">Time per slide: <strong id="speedLabel">4 seconds</strong> (anywhere from 1 second up to 1 minute)</p>
+        <input type="range" id="speedSelect" min="1" max="60" step="1" value="4">
+      </div>
+    </div>
+
+    <div class="play-wrap">
+      <button class="play-btn" id="playBtn" type="button">▶ PLAY</button>
+      <div class="error" id="setupError"></div>
+    </div>
+  </div>
+</main>
+
+<!--  PLAY SCREEN  -->
+<main class="screen" id="player">
+  <div class="toolbar">
+    <button class="btn small" id="backBtn" type="button">← Settings</button>
+    <button class="btn small" id="musicBtn" type="button">⏯ Music</button>
+    <button class="btn small" id="fsBtn" type="button">⛶ Fullscreen</button>
+  </div>
+  <div class="play-wrap-main">
+    <div class="banner-wrap">
+      <div class="string"></div>
+      <div class="banner"><h1 id="bannerText"></h1></div>
+      <p class="age-line" id="ageLine"></p>
+    </div>
+    <div id="stage"></div>
+  </div>
+</main>
+
+<!-- Spotify player (needs to stay visible to play) -->
+<div id="dock"><div id="embedHost"></div></div>
+<audio id="audio" loop></audio>
+
+<div class="lightbox" id="lightbox"><img id="lbImg" alt=""></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX_PHOTOS = 20;
+
+const state = {
+  greeting: 'Happy Birthday', name: '', age: 22, hex: '#7c3aed',
+  music: 'spotify', spotify: '', audioUrl: null,
+  mode: 'slideshow', speed: 4, photos: []
+};
+
+/*  THEME*/
+let theme = { h: 268, sat: 80 };
+function hexToHsl(hex) {
+  const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
+  let h = 0, s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > .5 ? d / (2 - max - min) : d / (max + min);
+    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h: Math.round(h), s: s * 100, l: l * 100 };
+}
+function applyTheme(hex) {
+  state.hex = hex;
+  const { h, s } = hexToHsl(hex);
+  const sat = Math.max(s, 45);
+  theme = { h, sat };
+  const root = document.documentElement.style;
+  root.setProperty('--c900', `hsl(${h}, ${sat * .9}%, 9%)`);
+  root.setProperty('--c700', `hsl(${h}, ${sat}%, 28%)`);
+  root.setProperty('--c500', `hsl(${h}, ${sat}%, 52%)`);
+  root.setProperty('--c300', `hsl(${h}, ${Math.min(100, sat + 10)}%, 78%)`);
+  root.setProperty('--glow', `hsl(${h}, 100%, 88%)`);
+  root.setProperty('--faint', `hsla(${h}, ${sat}%, 78%, .07)`);
+  root.setProperty('--shadow', `hsla(${h}, ${sat}%, 52%, .8)`);
+  document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s.dataset.hex.toLowerCase() === hex.toLowerCase()));
+  $('customColor').value = hex;
+}
+
+const PRESETS = ['#7c3aed', '#ec4899', '#3b82f6', '#10b981', '#ef4444', '#f97316', '#eab308', '#14b8a6'];
+PRESETS.forEach(hex => {
+  const b = document.createElement('button');
+  b.className = 'swatch'; b.type = 'button'; b.dataset.hex = hex;
+  b.style.background = hex; b.style.color = hex; b.setAttribute('aria-label', 'Theme ' + hex);
+  b.onclick = () => applyTheme(hex);
+  $('swatches').appendChild(b);
+});
+const picker = document.createElement('input');
+picker.type = 'color'; picker.id = 'customColor'; picker.title = 'Custom colour';
+picker.oninput = () => applyTheme(picker.value);
+$('swatches').appendChild(picker);
+
+/*  BINARY */
+function toBinary(n) { return Math.max(0, Math.floor(Number(n) || 0)).toString(2); }
+function updateBinary() {
+  const age = Math.max(0, Math.min(9999, parseInt($('ageInput').value, 10) || 0));
+  state.age = age;
+  const bin = toBinary(age);
+  $('binaryPreview').textContent = age + ' = ' + bin;
+  $('bigBinary').textContent = bin;
+}
+$('ageInput').addEventListener('input', updateBinary);
+
+/* Binary rain */
+(function () {
+  const canvas = $('binary'), ctx = canvas.getContext('2d'), size = 18;
+  let cols, drops;
+  function resize() {
+    canvas.width = innerWidth; canvas.height = innerHeight;
+    cols = Math.floor(canvas.width / size);
+    drops = Array.from({ length: cols }, () => Math.random() * -50);
+  }
+  addEventListener('resize', resize); resize();
+  setInterval(() => {
+    ctx.fillStyle = `hsla(${theme.h}, ${theme.sat * .9}%, 9%, .12)`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.font = size + 'px "Courier New", monospace';
+    const normal = `hsla(${theme.h}, ${Math.min(100, theme.sat + 10)}%, 78%, .85)`;
+    for (let i = 0; i < cols; i++) {
+      ctx.fillStyle = Math.random() > .96 ? '#ffffff' : normal;
+      ctx.fillText(Math.random() > .5 ? '1' : '0', i * size, drops[i] * size);
+      if (drops[i] * size > canvas.height && Math.random() > .975) drops[i] = 0;
+      drops[i]++;
+    }
+  }, 50);
+})();
+
+/* SETUP CONTROLS */
+document.querySelectorAll('input[name=music]').forEach(r => r.addEventListener('change', () => {
+  state.music = r.value;
+  $('panel-spotify').classList.toggle('show', r.value === 'spotify' && r.checked);
+  $('panel-file').classList.toggle('show', r.value === 'file' && r.checked);
+}));
+document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+  state.mode = r.value;
+  $('speedRow').style.display = state.mode === 'slideshow' ? '' : 'none';
+}));
+function syncMusicPanels() {
+  const v = document.querySelector('input[name=music]:checked').value;
+  $('panel-spotify').classList.toggle('show', v === 'spotify');
+  $('panel-file').classList.toggle('show', v === 'file');
+}
+
+$('audioInput').addEventListener('change', e => {
+  const f = e.target.files[0];
+  if (!f) return;
+  if (state.audioUrl) URL.revokeObjectURL(state.audioUrl);
+  state.audioUrl = URL.createObjectURL(f);
+  $('audioName').textContent = '🎶 ' + f.name;
+});
+
+/* Photos */
+function renderThumbs() {
+  const box = $('thumbs'); box.innerHTML = '';
+  state.photos.forEach((src, i) => {
+    const d = document.createElement('div'); d.className = 'thumb';
+    const img = document.createElement('img'); img.src = src; img.alt = 'Photo ' + (i + 1);
+    const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Remove';
+    x.onclick = () => { URL.revokeObjectURL(src); state.photos.splice(i, 1); renderThumbs(); };
+    d.append(img, x); box.appendChild(d);
+  });
+  $('photoCount').textContent = state.photos.length + ' / ' + MAX_PHOTOS;
+}
+$('photoInput').addEventListener('change', e => {
+  const files = Array.from(e.target.files);
+  const room = MAX_PHOTOS - state.photos.length;
+  if (files.length > room) alert('Max ' + MAX_PHOTOS + ' photos. Only the first ' + Math.max(room, 0) + ' were added.');
+  files.slice(0, Math.max(room, 0)).forEach(f => state.photos.push(URL.createObjectURL(f)));
+  e.target.value = '';
+  renderThumbs();
+});
+$('clearPhotos').addEventListener('click', () => {
+  state.photos.forEach(URL.revokeObjectURL);
+  state.photos = [];
+  renderThumbs();
+});
+
+/* Slide time slider (1-60 seconds) */
+function updateSpeedLabel() {
+  const v = parseInt($('speedSelect').value, 10) || 4;
+  $('speedLabel').textContent = v === 60 ? '1 minute' : v + (v === 1 ? ' second' : ' seconds');
+}
+$('speedSelect').addEventListener('input', updateSpeedLabel);
+
+/* Save/restore the text settings (not photos or files) */
+function saveSettings() {
+  try {
+    localStorage.setItem('bdaySettings', JSON.stringify({
+      greeting: state.greeting, name: state.name, age: state.age, hex: state.hex, music: state.music,
+      spotify: state.spotify, mode: state.mode, speed: state.speed
+    }));
+  } catch (e) {}
+}
+function restoreSettings() {
+  try {
+    const s = JSON.parse(localStorage.getItem('bdaySettings') || 'null');
+    if (!s) return;
+    $('greetingInput').value = s.greeting || 'Happy Birthday';
+    $('nameInput').value = s.name || '';
+    $('ageInput').value = s.age ?? 22;
+    $('spotifyInput').value = s.spotify || '';
+    $('speedSelect').value = String(s.speed || 4);
+    const m = document.querySelector(`input[name=music][value="${s.music}"]`); if (m) m.checked = true;
+    const d = document.querySelector(`input[name=mode][value="${s.mode}"]`); if (d) d.checked = true;
+    state.mode = s.mode || 'slideshow';
+    if (s.hex) applyTheme(s.hex);
+  } catch (e) {}
+}
+
+/* SPOTIFY */
+function parseSpotify(input) {
+  input = input.trim();
+  let m = input.match(/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/);
+  if (m) return { type: m[1], id: m[2] };
+  m = input.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/);
+  if (m) return { type: m[1], id: m[2] };
+  return null;
+}
+
+let controller = null, nearEnd = false;
+function onPlayback(e) {
+  const d = e && e.data;
+  if (!d || !d.duration) return;
+  // loop: when the track reaches the end, jump back to the start and resume
+  if (d.position > d.duration - 2500) nearEnd = true;
+  if (nearEnd && d.isPaused && (d.position < 1500 || d.position >= d.duration - 300)) {
+    nearEnd = false;
+    controller.seek(0);
+    controller.resume();
+  }
+  if (d.position < d.duration - 3000) nearEnd = false;
+}
+function startSpotify(parsed) {
+  const uri = `spotify:${parsed.type}:${parsed.id}`;
+  $('dock').classList.add('show');
+  if (window.spotifyApi) {
+    if (controller) {
+      controller.loadUri(uri);
+      setTimeout(() => controller.play(), 800);
+    } else {
+      const el = document.createElement('div');
+      $('embedHost').innerHTML = ''; $('embedHost').appendChild(el);
+      window.spotifyApi.createController(el, { uri, width: '100%', height: 152, theme: 0 }, c => {
+        controller = c;
+        c.addListener('ready', () => c.play());
+        c.addListener('playback_update', onPlayback);
+      });
+    }
+  } else {
+    // Fallback: plain embed (no looping control)
+    $('embedHost').innerHTML = `<iframe src="https://open.spotify.com/embed/${parsed.type}/${parsed.id}?utm_source=generator&theme=0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy" title="Spotify player"></iframe>`;
+  }
+}
+
+function startMusic(parsed) {
+  if (state.music === 'file' && state.audioUrl) {
+    const a = $('audio'); a.src = state.audioUrl; a.loop = true;
+    a.play().catch(() => {});
+  } else if (state.music === 'spotify' && parsed) {
+    startSpotify(parsed);
+  }
+}
+function stopMusic() {
+  $('audio').pause();
+  if (controller) { try { controller.pause(); } catch (e) {} }
+  $('dock').classList.remove('show');
+}
+$('musicBtn').addEventListener('click', () => {
+  if (state.music === 'file') { const a = $('audio'); a.paused ? a.play() : a.pause(); }
+  else if (state.music === 'spotify' && controller) controller.togglePlay();
+});
+
+/* ================= PLAY SCREEN ================= */
+let slideTimer = null, slideIndex = 0;
+
+function buildStage() {
+  const stage = $('stage'); stage.innerHTML = '';
+  clearInterval(slideTimer); slideTimer = null;
+  if (!state.photos.length) {
+    stage.innerHTML = '<p class="no-photos">No photos added, so it is just the banner. 🎉</p>';
+    return;
+  }
+  if (state.mode === 'collage') {
+    const grid = document.createElement('div'); grid.className = 'collage';
+    state.photos.forEach((src, i) => {
+      const p = document.createElement('div'); p.className = 'pic';
+      p.style.animationDelay = (i * .08) + 's';
+      const img = document.createElement('img'); img.src = src; img.alt = 'Photo ' + (i + 1);
+      p.appendChild(img);
+      p.onclick = () => { $('lbImg').src = src; $('lightbox').classList.add('open'); };
+      grid.appendChild(p);
+    });
+    stage.appendChild(grid);
+  } else {
+    const box = document.createElement('div'); box.className = 'slides';
+    state.photos.forEach((src, i) => {
+      const img = document.createElement('img'); img.className = 'slide' + (i === 0 ? ' on' : '');
+      img.src = src; img.alt = 'Photo ' + (i + 1);
+      box.appendChild(img);
+    });
+    const count = document.createElement('div'); count.className = 'slide-count'; box.appendChild(count);
+    if (state.photos.length > 1) {
+      const prev = document.createElement('button'); prev.className = 'nav-btn nav-prev'; prev.textContent = '‹';
+      const next = document.createElement('button'); next.className = 'nav-btn nav-next'; next.textContent = '›';
+      prev.onclick = () => { goSlide(slideIndex - 1); restartTimer(); };
+      next.onclick = () => { goSlide(slideIndex + 1); restartTimer(); };
+      box.append(prev, next);
+    }
+    stage.appendChild(box);
+    slideIndex = 0; goSlide(0); restartTimer();
+  }
+}
+function goSlide(i) {
+  const slides = document.querySelectorAll('.slide');
+  if (!slides.length) return;
+  slideIndex = (i + slides.length) % slides.length;
+  slides.forEach((s, k) => s.classList.toggle('on', k === slideIndex));
+  const c = document.querySelector('.slide-count');
+  if (c) c.textContent = (slideIndex + 1) + ' / ' + slides.length;
+}
+function restartTimer() {
+  clearInterval(slideTimer);
+  if (state.photos.length > 1) slideTimer = setInterval(() => goSlide(slideIndex + 1), state.speed * 1000);
+}
+
+$('playBtn').addEventListener('click', () => {
+  // read settings
+  state.greeting = $('greetingInput').value.trim() || 'Happy Birthday';
+  state.name = $('nameInput').value.trim();
+  state.speed = parseInt($('speedSelect').value, 10) || 4;
+  state.music = document.querySelector('input[name=music]:checked').value;
+  state.mode = document.querySelector('input[name=mode]:checked').value;
+  state.spotify = $('spotifyInput').value.trim();
+  updateBinary();
+
+  const err = $('setupError'); err.textContent = '';
+  let parsed = null;
+  if (state.music === 'spotify') {
+    parsed = parseSpotify(state.spotify);
+    if (!parsed) { err.textContent = 'Paste a Spotify link first (Share → Copy link), or choose "No music".'; return; }
+  }
+  if (state.music === 'file' && !state.audioUrl) {
+    err.textContent = 'Choose an audio file first, or pick "No music".'; return;
+  }
+  saveSettings();
+
+  $('bannerText').textContent = state.greeting + (state.name ? ' ' + state.name : '');
+  $('ageLine').textContent = state.age + ' = ' + toBinary(state.age);
+  buildStage();
+  $('setup').classList.remove('active');
+  $('player').classList.add('active');
+  window.scrollTo(0, 0);
+  startMusic(parsed);
+});
+
+$('backBtn').addEventListener('click', () => {
+  clearInterval(slideTimer); slideTimer = null;
+  stopMusic();
+  if (document.fullscreenElement) document.exitFullscreen();
+  $('player').classList.remove('active');
+  $('setup').classList.add('active');
+  window.scrollTo(0, 0);
+});
+$('fsBtn').addEventListener('click', () => {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(() => {});
+});
+$('lightbox').addEventListener('click', () => $('lightbox').classList.remove('open'));
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') $('lightbox').classList.remove('open');
+  if ($('player').classList.contains('active') && state.mode === 'slideshow') {
+    if (e.key === 'ArrowLeft') { goSlide(slideIndex - 1); restartTimer(); }
+    if (e.key === 'ArrowRight') { goSlide(slideIndex + 1); restartTimer(); }
+  }
+});
+
+/* INIT */
+applyTheme('#7c3aed');
+restoreSettings();
+syncMusicPanels();
+updateSpeedLabel();
+$('speedRow').style.display = state.mode === 'slideshow' ? '' : 'none';
+updateBinary();
+renderThumbs();
+</script>
+</body>
+</html>
