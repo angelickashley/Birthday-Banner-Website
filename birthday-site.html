@@ -4,6 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Birthday Banner Maker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
   <script>
     // Must exist before the Spotify iFrame API script loads
     window.spotifyApi = null;
@@ -138,7 +141,6 @@
       font-size: clamp(1.8rem, 6vw, 4rem); letter-spacing: .06em; text-transform: uppercase;
       text-shadow: 0 0 12px var(--glow), 0 0 30px var(--c500); word-break: break-word;
     }
-    .age-line { margin-top: 10px; font-family: "Courier New", monospace; color: var(--glow); letter-spacing: .3em; }
     @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
 
     /* Slideshow */
@@ -161,20 +163,53 @@
     .nav-prev { left: 8px; } .nav-next { right: 8px; }
     .slide-count { position: absolute; bottom: 10px; right: 14px; z-index: 2; font-size: .8rem; background: rgba(0,0,0,.5); padding: 3px 10px; border-radius: 999px; }
 
-    /* Collage */
-    .collage { column-width: 210px; column-gap: 14px; max-width: 1200px; margin: 28px auto 0; }
-    .pic {
-      break-inside: avoid; margin-bottom: 14px; border-radius: 12px; overflow: hidden;
-      border: 2px solid var(--c300); box-shadow: 0 6px 20px rgba(0,0,0,.5);
-      cursor: zoom-in; transition: transform .25s, box-shadow .25s; animation: pop .6s both;
+    /* Polaroid collage */
+    .collage-board {
+      width: 100%; margin: 0; padding: 0; overflow: hidden;
+      background-color: #3a3835;
+      background-image:
+              url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+              radial-gradient(circle at 50% 40%, rgba(255,255,255,.05), rgba(0,0,0,.35));
     }
-    .pic img { width: 100%; display: block; }
-    .pic:nth-child(3n+1) { transform: rotate(-1.6deg); }
-    .pic:nth-child(3n+2) { transform: rotate(1.2deg); }
-    .pic:nth-child(3n)   { transform: rotate(-.5deg); }
-    .pic:hover { transform: scale(1.05) rotate(0); box-shadow: 0 0 26px var(--c500); position: relative; z-index: 2; }
+    .collage { --cols: 3; --rows: 3; display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-template-rows: repeat(var(--rows), 1fr); }
+    .pol-item {
+      padding: 4px; position: relative; min-width: 0; min-height: 0;
+      animation: pop .6s both;
+    }
+    .pol-item:hover { z-index: 5; }
+    .polaroid {
+      container-type: inline-size;
+      height: 100%; display: flex; flex-direction: column;
+      background: #f4f4f0; padding: 5.5%;
+      border-radius: 3px;
+      box-shadow: 0 8px 18px rgba(0,0,0,.55), inset 0 0 0 1px rgba(0,0,0,.05);
+      transform: rotate(var(--r, 0deg)) translate(var(--tx, 0), var(--ty, 0));
+      transition: transform .25s, box-shadow .25s;
+      cursor: zoom-in;
+    }
+    .polaroid:hover {
+      transform: rotate(0deg) scale(1.07);
+      box-shadow: 0 0 28px var(--c500), 0 12px 26px rgba(0,0,0,.6);
+    }
+    .polaroid .ph { flex: 1; min-height: 0; position: relative; overflow: hidden; background: #ccc; border-radius: 2px; box-shadow: inset 0 0 8px rgba(0,0,0,.25); }
+    .polaroid img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(1.04) saturate(1.05); }
+
+    .polaroid.text-card { cursor: default; }
+    .polaroid.text-card:hover { transform: rotate(var(--r, 0deg)) translate(var(--tx, 0), var(--ty, 0)); box-shadow: 0 8px 18px rgba(0,0,0,.55); }
+    .polaroid.text-card .ph {
+      background: #ececec; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; color: #111; padding: 6%; box-shadow: none;
+      font-family: "Caveat", "Segoe Script", "Brush Script MT", cursive;
+    }
+    .tc-greeting { font-size: 2rem; font-size: 16cqw; line-height: .95; font-weight: 500; word-break: break-word; }
+    .tc-name { font-size: 1.6rem; font-size: 19cqw; line-height: 1; font-weight: 700; margin-top: 3cqw; word-break: break-word; }
     @keyframes pop { from { opacity: 0; scale: .8; } to { opacity: 1; scale: 1; } }
     .no-photos { text-align: center; margin-top: 40px; color: var(--c300); }
+
+    /* Full-page collage mode: no banner, no padding, collage fills the page */
+    #player.collage-mode .banner-wrap { display: none; }
+    #player.collage-mode .play-wrap-main { padding: 0; }
+    #player.collage-mode .toolbar .btn { background: rgba(0,0,0,.55); }
 
     /* Spotify dock */
     #dock {
@@ -245,18 +280,18 @@
 
     <div class="card">
       <h2>Photos</h2>
-      <p class="help">Add 10–20 photos (max 20).</p>
+      <p class="help">Add as many photos as you like.</p>
       <div class="row">
         <label class="btn">📷 Add photos<input type="file" id="photoInput" accept="image/*" multiple></label>
         <button class="btn" id="clearPhotos" type="button">🗑 Clear all photos</button>
-        <span class="count" id="photoCount">0 / 20</span>
+        <span class="count" id="photoCount">0 photos</span>
       </div>
       <div class="thumbs" id="thumbs"></div>
 
       <h2 style="margin-top:18px">Photo display</h2>
       <div class="choice" id="modeChoice">
         <label><input type="radio" name="mode" value="slideshow" checked>🖼 Slideshow</label>
-        <label><input type="radio" name="mode" value="collage">🧩 Collage</label>
+        <label><input type="radio" name="mode" value="collage">🧩 Polaroid collage</label>
       </div>
       <div id="speedRow">
         <p class="help">Time per slide: <strong id="speedLabel">4 seconds</strong> (anywhere from 1 second up to 1 minute)</p>
@@ -295,7 +330,6 @@
 
 <script>
   const $ = id => document.getElementById(id);
-  const MAX_PHOTOS = 20;
 
   const state = {
     greeting: 'Happy Birthday', name: '', age: 22, hex: '#7c3aed',
@@ -332,7 +366,7 @@
     root.setProperty('--glow', `hsl(${h}, 100%, 88%)`);
     root.setProperty('--faint', `hsla(${h}, ${sat}%, 78%, .07)`);
     root.setProperty('--shadow', `hsla(${h}, ${sat}%, 52%, .8)`);
-    document.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s.dataset.hex.toLowerCase() === hex.toLowerCase()));
+    document.querySelectorAll('.swatch').forEach(sw => sw.classList.toggle('active', sw.dataset.hex.toLowerCase() === hex.toLowerCase()));
     $('customColor').value = hex;
   }
 
@@ -385,20 +419,22 @@
   })();
 
   /* SETUP CONTROLS */
-  document.querySelectorAll('input[name=music]').forEach(r => r.addEventListener('change', () => {
-    state.music = r.value;
-    $('panel-spotify').classList.toggle('show', r.value === 'spotify' && r.checked);
-    $('panel-file').classList.toggle('show', r.value === 'file' && r.checked);
-  }));
-  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
-    state.mode = r.value;
-    $('speedRow').style.display = state.mode === 'slideshow' ? '' : 'none';
-  }));
   function syncMusicPanels() {
     const v = document.querySelector('input[name=music]:checked').value;
     $('panel-spotify').classList.toggle('show', v === 'spotify');
     $('panel-file').classList.toggle('show', v === 'file');
   }
+  document.querySelectorAll('input[name=music]').forEach(r => r.addEventListener('change', () => {
+    state.music = document.querySelector('input[name=music]:checked').value;
+    syncMusicPanels();
+  }));
+  function syncSpeedRow() {
+    $('speedRow').style.display = state.mode === 'slideshow' ? '' : 'none';
+  }
+  document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
+    state.mode = document.querySelector('input[name=mode]:checked').value;
+    syncSpeedRow();
+  }));
 
   $('audioInput').addEventListener('change', e => {
     const f = e.target.files[0];
@@ -408,28 +444,26 @@
     $('audioName').textContent = '🎶 ' + f.name;
   });
 
-  /* Photos */
+  /* Photos (no limit) */
   function renderThumbs() {
     const box = $('thumbs'); box.innerHTML = '';
     state.photos.forEach((src, i) => {
       const d = document.createElement('div'); d.className = 'thumb';
-      const img = document.createElement('img'); img.src = src; img.alt = 'Photo ' + (i + 1);
+      const img = document.createElement('img'); img.src = src; img.alt = 'Photo ' + (i + 1); img.loading = 'lazy';
       const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.title = 'Remove';
       x.onclick = () => { URL.revokeObjectURL(src); state.photos.splice(i, 1); renderThumbs(); };
       d.append(img, x); box.appendChild(d);
     });
-    $('photoCount').textContent = state.photos.length + ' / ' + MAX_PHOTOS;
+    const n = state.photos.length;
+    $('photoCount').textContent = n + (n === 1 ? ' photo' : ' photos');
   }
   $('photoInput').addEventListener('change', e => {
-    const files = Array.from(e.target.files);
-    const room = MAX_PHOTOS - state.photos.length;
-    if (files.length > room) alert('Max ' + MAX_PHOTOS + ' photos. Only the first ' + Math.max(room, 0) + ' were added.');
-    files.slice(0, Math.max(room, 0)).forEach(f => state.photos.push(URL.createObjectURL(f)));
+    Array.from(e.target.files).forEach(f => state.photos.push(URL.createObjectURL(f)));
     e.target.value = '';
     renderThumbs();
   });
   $('clearPhotos').addEventListener('click', () => {
-    state.photos.forEach(URL.revokeObjectURL);
+    state.photos.forEach(u => URL.revokeObjectURL(u));
     state.photos = [];
     renderThumbs();
   });
@@ -461,12 +495,13 @@
       $('speedSelect').value = String(s.speed || 4);
       const m = document.querySelector(`input[name=music][value="${s.music}"]`); if (m) m.checked = true;
       const d = document.querySelector(`input[name=mode][value="${s.mode}"]`); if (d) d.checked = true;
+      state.music = s.music || 'spotify';
       state.mode = s.mode || 'slideshow';
       if (s.hex) applyTheme(s.hex);
     } catch (e) {}
   }
 
-  /*SPOTIFY*/
+  /* SPOTIFY */
   function parseSpotify(input) {
     input = input.trim();
     let m = input.match(/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)/);
@@ -479,7 +514,7 @@
   let controller = null, nearEnd = false;
   function onPlayback(e) {
     const d = e && e.data;
-    if (!d || !d.duration) return;
+    if (!d || !d.duration || !controller) return;
     // loop: when the track reaches the end, jump back to the start and resume
     if (d.position > d.duration - 2500) nearEnd = true;
     if (nearEnd && d.isPaused && (d.position < 1500 || d.position >= d.duration - 300)) {
@@ -495,7 +530,7 @@
     if (window.spotifyApi) {
       if (controller) {
         controller.loadUri(uri);
-        setTimeout(() => controller.play(), 800);
+        setTimeout(() => controller && controller.play(), 800);
       } else {
         const el = document.createElement('div');
         $('embedHost').innerHTML = ''; $('embedHost').appendChild(el);
@@ -522,34 +557,107 @@
   function stopMusic() {
     $('audio').pause();
     if (controller) { try { controller.pause(); } catch (e) {} }
+    else $('embedHost').innerHTML = '';   // fallback iframe would otherwise keep playing while hidden
     $('dock').classList.remove('show');
   }
   $('musicBtn').addEventListener('click', () => {
-    if (state.music === 'file') { const a = $('audio'); a.paused ? a.play() : a.pause(); }
+    if (state.music === 'file') { const a = $('audio'); a.paused ? a.play().catch(() => {}) : a.pause(); }
     else if (state.music === 'spotify' && controller) controller.togglePlay();
   });
 
   /* PLAY SCREEN */
-  let slideTimer = null, slideIndex = 0;
+  let slideTimer = null, slideIndex = 0, collageKey = '';
+
+  function openLightbox(src) { $('lbImg').src = src; $('lightbox').classList.add('open'); }
+
+  // Pick how many columns fit, aiming for a roughly square scrapbook
+  // Odd columns AND odd rows, so there is always a true centre cell for the greeting.
+  // Enough rows to fill the screen; more rows if there are more photos than cells.
+  function collageLayout(n) {
+    const w = document.documentElement.clientWidth, h = window.innerHeight;
+    const cols = w < 900 ? 3 : 5;
+    const tile = w / cols;
+    const oddUp = x => x % 2 ? x : x + 1;
+    let rows = Math.max(3, oddUp(Math.round(h / tile)));
+    rows = Math.max(rows, oddUp(Math.ceil((n + 1) / cols)));
+    return {
+      cols, rows, tile, cells: cols * rows,
+      centre: Math.floor(rows / 2) * cols + Math.floor(cols / 2),
+      key: cols + 'x' + rows
+    };
+  }
+
+  // Deterministic little tilt/offset per tile so it looks hand-placed but stays stable
+  function jitter(i) {
+    const rot = ((i * 37 + 11) % 9 - 4) * 0.85;           // about -3.4 to +3.4 deg
+    const tx = ((i * 53 + 7) % 7 - 3) * 0.6;              // px-ish offsets (in %)
+    const ty = ((i * 29 + 3) % 7 - 3) * 0.6;
+    return { rot, tx, ty };
+  }
+
+  function makeItem(i, delayIdx) {
+    const j = jitter(i);
+    const item = document.createElement('div');
+    item.className = 'pol-item';
+    item.style.animationDelay = Math.min(delayIdx * 0.06, 2) + 's';
+    const frame = document.createElement('div');
+    frame.className = 'polaroid';
+    frame.style.setProperty('--r', j.rot + 'deg');
+    frame.style.setProperty('--tx', j.tx + '%');
+    frame.style.setProperty('--ty', j.ty + '%');
+    item.appendChild(frame);
+    return { item, frame };
+  }
+
+  function buildCollage(stage) {
+    const L = collageLayout(state.photos.length);
+    const cols = L.cols, total = L.cells, centre = L.centre;
+    collageKey = L.key;
+
+    const board = document.createElement('div'); board.className = 'collage-board';
+    const grid = document.createElement('div'); grid.className = 'collage';
+    grid.style.setProperty('--cols', cols);
+    grid.style.setProperty('--rows', L.rows);
+    grid.style.height = Math.max(window.innerHeight, L.rows * L.tile * 0.9) + 'px';
+
+    let photoIdx = 0;
+    for (let slot = 0; slot < total; slot++) {
+      const { item, frame } = makeItem(slot, slot);
+      const ph = document.createElement('div'); ph.className = 'ph';
+      if (slot === centre) {
+        frame.classList.add('text-card');
+        const g = document.createElement('div'); g.className = 'tc-greeting'; g.textContent = state.greeting;
+        ph.appendChild(g);
+        if (state.name) {
+          const n = document.createElement('div'); n.className = 'tc-name'; n.textContent = state.name;
+          ph.appendChild(n);
+        }
+      } else {
+        // if there are fewer photos than cells, photos repeat so the page is always filled
+        const src = state.photos[photoIdx++ % state.photos.length];
+        const img = document.createElement('img');
+        img.src = src; img.alt = 'Photo ' + photoIdx; img.loading = 'lazy'; img.decoding = 'async';
+        ph.appendChild(img);
+        frame.onclick = () => openLightbox(src);
+      }
+      frame.appendChild(ph);
+      grid.appendChild(item);
+    }
+    board.appendChild(grid);
+    stage.appendChild(board);
+  }
 
   function buildStage() {
     const stage = $('stage'); stage.innerHTML = '';
+    $('player').classList.remove('collage-mode');
     clearInterval(slideTimer); slideTimer = null;
     if (!state.photos.length) {
       stage.innerHTML = '<p class="no-photos">No photos added, so it is just the banner. 🎉</p>';
       return;
     }
     if (state.mode === 'collage') {
-      const grid = document.createElement('div'); grid.className = 'collage';
-      state.photos.forEach((src, i) => {
-        const p = document.createElement('div'); p.className = 'pic';
-        p.style.animationDelay = (i * .08) + 's';
-        const img = document.createElement('img'); img.src = src; img.alt = 'Photo ' + (i + 1);
-        p.appendChild(img);
-        p.onclick = () => { $('lbImg').src = src; $('lightbox').classList.add('open'); };
-        grid.appendChild(p);
-      });
-      stage.appendChild(grid);
+      $('player').classList.add('collage-mode');
+      buildCollage(stage);
     } else {
       const box = document.createElement('div'); box.className = 'slides';
       state.photos.forEach((src, i) => {
@@ -581,6 +689,16 @@
     clearInterval(slideTimer);
     if (state.photos.length > 1) slideTimer = setInterval(() => goSlide(slideIndex + 1), state.speed * 1000);
   }
+
+  // Re-flow the collage if the window size changes the column count
+  let resizeT = null;
+  addEventListener('resize', () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      if ($('player').classList.contains('active') && state.mode === 'collage' && state.photos.length &&
+              collageLayout(state.photos.length).key !== collageKey) buildStage();
+    }, 200);
+  });
 
   $('playBtn').addEventListener('click', () => {
     // read settings
@@ -615,7 +733,7 @@
     clearInterval(slideTimer); slideTimer = null;
     stopMusic();
     if (document.fullscreenElement) document.exitFullscreen();
-    $('player').classList.remove('active');
+    $('player').classList.remove('active', 'collage-mode');
     $('setup').classList.add('active');
     window.scrollTo(0, 0);
   });
@@ -637,7 +755,7 @@
   restoreSettings();
   syncMusicPanels();
   updateSpeedLabel();
-  $('speedRow').style.display = state.mode === 'slideshow' ? '' : 'none';
+  syncSpeedRow();
   updateBinary();
   renderThumbs();
 </script>
